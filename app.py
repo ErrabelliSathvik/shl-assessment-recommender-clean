@@ -1,82 +1,255 @@
-from fastapi import FastAPI
-from pydantic import BaseModel
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SHL Assessment Recommender</title>
 
-from retriever import retrieve
-from llm import ask_gemini
+<style>
+body{
+    margin:0;
+    font-family:Arial,Helvetica,sans-serif;
+    background:#f5f7fb;
+}
 
-app = FastAPI()
+header{
+    background:#2d6cdf;
+    color:white;
+    padding:18px;
+    text-align:center;
+    font-size:28px;
+    font-weight:bold;
+}
 
-from fastapi.responses import FileResponse
+.container{
+    width:90%;
+    max-width:900px;
+    margin:30px auto;
+}
 
-@app.get("/")
-def home():
-    return FileResponse("page.html")
+.chat-box{
+    background:white;
+    border-radius:10px;
+    padding:20px;
+    height:500px;
+    overflow-y:auto;
+    box-shadow:0 2px 10px rgba(0,0,0,.15);
+}
 
+.message{
+    margin-bottom:18px;
+}
 
-@app.get("/health")
-def health():
-    return {"status": "ok"}
+.user{
+    text-align:right;
+}
 
+.user span{
+    background:#2d6cdf;
+    color:white;
+    display:inline-block;
+    padding:12px;
+    border-radius:10px;
+}
 
-class Message(BaseModel):
-    role: str
-    content: str
+.bot span{
+    background:#ececec;
+    display:inline-block;
+    padding:12px;
+    border-radius:10px;
+}
 
+.input-area{
+    display:flex;
+    margin-top:20px;
+}
 
-class ChatRequest(BaseModel):
-    messages: list[Message]
+textarea{
+    flex:1;
+    resize:none;
+    padding:12px;
+    font-size:16px;
+    border-radius:8px;
+    border:1px solid #ccc;
+}
 
+button{
+    margin-left:10px;
+    width:140px;
+    border:none;
+    border-radius:8px;
+    background:#2d6cdf;
+    color:white;
+    font-size:18px;
+    cursor:pointer;
+}
 
-@app.post("/chat")
-def chat(request: ChatRequest):
+button:hover{
+    background:#154db5;
+}
 
-    latest_message = request.messages[-1].content
+.loading{
+    color:gray;
+    font-style:italic;
+}
+</style>
 
-    # Ask for clarification if the request is too vague
-    if len(latest_message.split()) < 5:
-        return {
-            "reply": "Could you provide more details such as the role, experience level, or skills required?",
-            "recommendations": [],
-            "end_of_conversation": False
-        }
+</head>
 
-    # Retrieve relevant SHL assessments
-    results = retrieve(latest_message, top_k=5)
+<body>
 
-    catalog = ""
-    recommendations = []
+<header>
+SHL Assessment Recommendation Chatbot
+</header>
 
-    for item in results:
-        catalog += f"""
-Assessment: {item.get("name")}
-Description: {item.get("description", "")}
-URL: {item.get("link")}
-"""
+<div class="container">
 
-        recommendations.append({
-            "name": item.get("name"),
-            "url": item.get("link"),
-            "test_type": ", ".join(item.get("keys", []))
-        })
+<div id="chat" class="chat-box">
 
-    prompt = f"""
-You are an SHL Assessment Recommendation Assistant.
+<div class="message bot">
+<span>
+👋 Hello!<br><br>
 
-Recommend ONLY assessments from the catalog below.
+Tell me what kind of assessment you need.
 
-Explain briefly why each assessment is suitable.
+Examples:
 
-CATALOG:
-{catalog}
+• Java Developer (Freshers)
 
-USER REQUEST:
-{latest_message}
-"""
+• Python Backend Engineer
 
-    reply = ask_gemini(prompt)
+• Sales Executive
 
-    return {
-        "reply": reply,
-        "recommendations": recommendations,
-        "end_of_conversation": False
-    }
+• Customer Support
+
+• Leadership Assessment
+
+</span>
+</div>
+
+</div>
+
+<div class="input-area">
+
+<textarea
+id="message"
+rows="3"
+placeholder="Example: Need a Java assessment for hiring freshers..."></textarea>
+
+<button onclick="sendMessage()">
+Send
+</button>
+
+</div>
+
+</div>
+
+<script>
+
+async function sendMessage(){
+
+const input=document.getElementById("message");
+
+const text=input.value.trim();
+
+if(text==="") return;
+
+const chat=document.getElementById("chat");
+
+chat.innerHTML+=`
+<div class="message user">
+<span>${text}</span>
+</div>
+`;
+
+input.value="";
+
+chat.innerHTML+=`
+<div class="message bot" id="loading">
+<span class="loading">
+Thinking...
+</span>
+</div>
+`;
+
+chat.scrollTop=chat.scrollHeight;
+
+try{
+
+const response=await fetch("/chat",{
+
+method:"POST",
+
+headers:{
+"Content-Type":"application/json"
+},
+
+body:JSON.stringify({
+
+messages:[
+{
+role:"user",
+content:text
+}
+]
+
+})
+
+});
+
+const data=await response.json();
+
+document.getElementById("loading").remove();
+
+let html=`<b>Assistant:</b><br><br>${data.reply}`;
+
+if(data.recommendations.length){
+
+html+="<br><br><b>Recommended Assessments</b><br><br>";
+
+data.recommendations.forEach(item=>{
+
+html+=`
+<b>${item.name}</b><br>
+
+${item.test_type}<br>
+
+<a href="${item.url}" target="_blank">
+${item.url}
+</a><br><br>
+`;
+
+});
+
+}
+
+chat.innerHTML+=`
+<div class="message bot">
+<span>${html}</span>
+</div>
+`;
+
+chat.scrollTop=chat.scrollHeight;
+
+}
+
+catch(err){
+
+document.getElementById("loading").remove();
+
+chat.innerHTML+=`
+<div class="message bot">
+<span>
+Server Error.
+</span>
+</div>
+`;
+
+}
+
+}
+
+</script>
+
+</body>
+</html>
