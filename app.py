@@ -6,6 +6,22 @@ from llm import ask_gemini
 
 app = FastAPI()
 
+from fastapi.responses import HTMLResponse
+
+@app.get("/", response_class=HTMLResponse)
+def home():
+    return """
+    <h1>SHL Assessment Recommender</h1>
+    <p>API is running successfully.</p>
+
+    <p>Available endpoints:</p>
+
+    <ul>
+      <li>GET /health</li>
+      <li>POST /chat</li>
+    </ul>
+    """
+
 
 @app.get("/health")
 def health():
